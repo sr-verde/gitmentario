@@ -6,6 +6,51 @@ pytestmark = mark.skipif(HUGO is None, reason="hugo is not installed")
 UNKNOWN_SHORTCODE = '{{< nosuchshortcode "x" >}}'
 UNPAIRED_OPENER = "{{< nosuchshortcode"
 PERCENT_SHORTCODE = "{{% nosuchshortcode %}}"
+UNCLOSED_LITERAL = "{{</* nosuchshortcode"
+FAKE_LITERAL = "{{</* nosuchshortcode >}}"
+OVERLAPPING_LITERAL = "{{</*/>}} later */>}}"
+
+FENCE_WITH_OPTIONS = '```go {linenostart="x"}\nmain()\n```'
+
+HOSTILE_FENCES = [
+    # Every option Hugo decodes strictly
+    FENCE_WITH_OPTIONS,
+    "```go {linenos=5}\nmain()\n```",
+    '```go {tabWidth="x"}\nmain()\n```',
+    '```go {noClasses="x"}\nmain()\n```',
+    # Other ways to write the option block
+    '```go {linenos=true,linenostart="x"}\nmain()\n```',
+    '```go {a="}",linenostart="x"}\nmain()\n```',
+    '```go {linenostart="x"} trailing\nmain()\n```',
+    '```{linenostart="x"}\nmain()\n```',
+    # Other ways to open a fence
+    '~~~go {linenostart="x"}\nmain()\n~~~',
+    # Text first, because leading whitespace is stripped from a message
+    'text\n\n   ```go {linenostart="x"}\n   main()\n   ```',
+    '> ```go {linenostart="x"}\n> main()\n> ```',
+    '- ```go {linenostart="x"}\n  main()\n  ```',
+    '```go {linenostart="x"}\r\nmain()\r\n```',
+    '```go {linenostart="x"}\nnever closed',
+    'x[^a\\]b]\n\n[^a\\]b]: ```go {linenostart="x"}\n    main()\n    ```',
+    # Hugo breaks the line at the divider
+    'Nice post!<!--more-->```go {linenostart="x"}\nmain()\n```',
+    # Looks like an example inside a longer fence, but the first one has ended
+    '```\na\n```<!--more-->\n```go {linenostart="x"}\nmain()\n```',
+    'text\n\n ```\na\n```\n```go {linenostart="x"}\nmain()\n```',
+    '- a\n\n  ```\n  b\n```go {linenostart="x"}\nmain()\n```',
+    '<!--\n```\n-->\n```go {linenostart="x"}\nmain()\n```',
+]
+"""Code fences whose options make Hugo’s highlighter abort the build."""
+
+HOSTILE_MESSAGES = [
+    *HOSTILE_FENCES,
+    UNKNOWN_SHORTCODE,
+    UNPAIRED_OPENER,
+    PERCENT_SHORTCODE,
+    UNCLOSED_LITERAL,
+    FAKE_LITERAL,
+    OVERLAPPING_LITERAL,
+]
 
 
 def assert_builds(site: HugoSite, hugo_version: str) -> None:
@@ -30,13 +75,13 @@ def assert_build_fails(site: HugoSite, hugo_version: str, message: str) -> None:
     site.write_unescaped_comment(message)
     result = site.build()
     assert not result.ok, (
-        f"Hugo built {message!r} without error, so this version no longer fails "
-        "on unknown shortcodes. The escaping may no longer be needed, but "
+        f"Hugo built {message!r} without error, so this version no longer "
+        "rejects it. The escaping may no longer be needed, but "
         "verify that before removing it.\n" + result.describe(site, hugo_version)
     )
 
 
-@mark.parametrize("message", [UNKNOWN_SHORTCODE, UNPAIRED_OPENER, PERCENT_SHORTCODE])
+@mark.parametrize("message", HOSTILE_MESSAGES)
 def test_escaped_comment_builds(
     site: HugoSite, hugo_version: str, message: str
 ) -> None:
@@ -44,7 +89,7 @@ def test_escaped_comment_builds(
     assert_builds(site, hugo_version)
 
 
-@mark.parametrize("message", [UNKNOWN_SHORTCODE, UNPAIRED_OPENER, PERCENT_SHORTCODE])
+@mark.parametrize("message", HOSTILE_MESSAGES)
 def test_unescaped_comment_breaks_the_build(
     site: HugoSite, hugo_version: str, message: str
 ) -> None:
@@ -101,6 +146,20 @@ def test_unpaired_opener_in_prose_reads_as_written(
     site.write_comment(f"see {UNPAIRED_OPENER} here")
     assert_builds(site, hugo_version)
     assert "{{&lt; nosuchshortcode" in site.rendered_comment()
+
+
+def test_fake_literal_reads_as_written(site: HugoSite, hugo_version: str) -> None:
+    site.write_comment(f"see {FAKE_LITERAL} here")
+    assert_builds(site, hugo_version)
+    assert "see {{&lt;/* nosuchshortcode &gt;}} here" in site.rendered_comment()
+
+
+def test_fence_with_options_keeps_its_language(
+    site: HugoSite, hugo_version: str
+) -> None:
+    site.write_comment(FENCE_WITH_OPTIONS)
+    assert_builds(site, hugo_version)
+    assert 'data-lang="go"' in site.rendered_comment()
 
 
 def test_ordinary_markdown_is_untouched(site: HugoSite, hugo_version: str) -> None:

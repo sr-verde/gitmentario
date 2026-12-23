@@ -150,11 +150,18 @@ Gitmentario does not attempt to sanitize either, because what is dangerous depen
 - Do not pass `author` through `safeHTML` in your templates!
 - Consider that Markdown alone still allows links and remote images in comments.
 
-The one exception is Hugo shortcodes, which Gitmentario neutralizes on write.
+The exceptions are Hugo shortcodes and the options of code fences, because either can break your build.
+Gitmentario neutralizes both on write.
+
 Hugo expands shortcodes in a content file before Markdown is rendered, and does so even inside fenced code blocks, so `unsafe = false` is no protection against them.
 An unknown shortcode can cause the entire site build to fail, so a single comment could prevent your site from being built.
 Well-formed shortcodes are therefore rewritten to Hugo’s literal form (`{{</* … */>}}`), and unpaired openers, which have no literal form, are broken with a character reference.
 Either way the visitor’s text still reads as they wrote it.
+
+Hugo also parses the options after the language of a code fence, as in ```` ```go {linenos=true} ````, and an invalid value causes the entire site build to fail.
+Gitmentario therefore removes the options and keeps the language.
+Unlike the shortcode escaping, this drops a little of the visitor’s text.
+For the same reason, Hugo’s summary divider `<!--more-->` is rewritten to `<!-- more -->`, which Hugo treats as an ordinary HTML comment.
 
 ## API
 
