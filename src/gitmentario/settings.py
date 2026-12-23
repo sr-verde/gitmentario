@@ -8,7 +8,6 @@ from pydantic import (
     BeforeValidator,
     PositiveInt,
     SecretStr,
-    StringConstraints,
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -22,6 +21,11 @@ def _split_origins(value: object) -> object:
             origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()
         )
     return value
+
+
+def _normalize_log_level(value: object) -> object:
+    """Accept a log level in any case and with surrounding whitespace."""
+    return value.strip().upper() if isinstance(value, str) else value
 
 
 Origins = Annotated[tuple[str, ...], NoDecode, BeforeValidator(_split_origins)]
@@ -78,7 +82,7 @@ class Settings(BaseSettings):
     allowed_origins: Origins = ()
     log_level: Annotated[
         Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-        StringConstraints(to_upper=True, strip_whitespace=True),
+        BeforeValidator(_normalize_log_level),
     ] = "INFO"
 
     # Model config: https://docs.pydantic.dev/2.6/api/config/#pydantic.config.ConfigDict

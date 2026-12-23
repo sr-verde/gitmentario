@@ -1,5 +1,6 @@
 from helpers import REQUIRED_ENV
-from pytest import MonkeyPatch, mark
+from pydantic import ValidationError
+from pytest import MonkeyPatch, mark, raises
 
 from gitmentario.settings import Settings
 
@@ -38,3 +39,24 @@ def test_allowed_origins_parsed_from_comma_separated_env(
 ) -> None:
     settings = build_settings(monkeypatch, ALLOWED_ORIGINS=raw)
     assert settings.allowed_origins == expected
+
+
+@mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("INFO", "INFO"),
+        ("info", "INFO"),
+        ("Debug", "DEBUG"),
+        ("  warning  ", "WARNING"),
+    ],
+)
+def test_log_level_ignores_case_and_surrounding_whitespace(
+    monkeypatch: MonkeyPatch, raw: str, expected: str
+) -> None:
+    assert build_settings(monkeypatch, LOG_LEVEL=raw).log_level == expected
+
+
+@mark.parametrize("raw", ["verbose", "", "10", "IN FO"])
+def test_unknown_log_levels_rejected(monkeypatch: MonkeyPatch, raw: str) -> None:
+    with raises(ValidationError):
+        build_settings(monkeypatch, LOG_LEVEL=raw)
