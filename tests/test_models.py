@@ -77,6 +77,29 @@ def test_field_rejects_empty_value(field: str, value: str) -> None:
         make_comment(**{field: value})
 
 
+@mark.parametrize(
+    "author",
+    [
+        "O’Brien",
+        "#1 fan",
+        "李",
+        # An ideographic space and a zero-width non-joiner occur in real names
+        "山田\u3000太郎",
+        "علی\u200cرضا",
+    ],
+)
+def test_ordinary_authors_accepted(author: str) -> None:
+    assert make_comment(author=author).author == author
+
+
+@mark.parametrize(
+    "char", ["\n", "\r", "\t", "\x00", "\x1b", "\x7f", "\x85", "\u2028", "\u2029"]
+)
+def test_authors_with_control_characters_rejected(char: str) -> None:
+    with raises(ValidationError):
+        make_comment(author=f"a{char}b")
+
+
 @mark.parametrize("archetype", ["posts", "default", "Notes", "日本語"])
 def test_alphabetic_archetypes_accepted(archetype: str) -> None:
     assert make_comment(archetype=archetype).archetype == archetype

@@ -1,9 +1,25 @@
 import re
+import unicodedata
 from abc import ABC, abstractmethod
 from datetime import date
 
 from gitmentario.exceptions import BranchExistsError
 from gitmentario.utils import FALLBACK_NAME, safe_name
+
+
+def _plain_name(name: str) -> str:
+    """Reduce ``name`` to letters, digits, dots, underscores and single spaces.
+
+    GitLab acts on commands in commit messages and titles, such as ``[skip ci]``.
+    """
+    # Dashes go too, because "Closes GL-1" closes an issue just like "Closes #1"
+    kept = (
+        char
+        if char.isalnum() or char in "._" or unicodedata.category(char)[0] == "M"
+        else " "
+        for char in name
+    )
+    return " ".join("".join(kept).split()) or FALLBACK_NAME
 
 
 def create_mr_title(name: str) -> str:
@@ -15,7 +31,7 @@ def create_mr_title(name: str) -> str:
     Returns:
         str: Generated MR title.
     """
-    return f"💬 Add comment from {name}"
+    return f"💬 Add comment from {_plain_name(name)}"
 
 
 def create_commit_message(name: str) -> str:

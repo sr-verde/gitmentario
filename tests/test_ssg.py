@@ -146,8 +146,10 @@ def test_frontmatter_keeps_non_latin_readable() -> None:
 
 
 def test_frontmatter_injection_is_not_possible() -> None:
-    """A crafted author must stay one YAML value, not add keys."""
-    _, md_content = prepare(author="x\ndraft: true")
+    """Bypasses `Comment`, which already rejects the line break in the author."""
+    comment = Comment(author="Test", message="hello", page_id="real-post")
+    object.__setattr__(comment, "author", "x\ndraft: true")
+    _, md_content = prepare_comment_markdown(comment, CONTENT_DIR, COMMENTS_DIR)
     assert frontmatter_of(md_content) == {
         "author": "x\ndraft: true",
         "date": frontmatter_of(md_content)["date"],

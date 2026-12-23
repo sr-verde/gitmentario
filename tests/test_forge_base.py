@@ -1,8 +1,13 @@
 import re
+from collections.abc import Callable
 
 from pytest import mark
 
-from gitmentario.forge.base import create_branch_name
+from gitmentario.forge.base import (
+    create_branch_name,
+    create_commit_message,
+    create_mr_title,
+)
 from gitmentario.utils import FALLBACK_NAME
 
 BRANCH = re.compile(r"(?P<stem>.*)-\d{4}-\d{2}-\d{2}")
@@ -13,6 +18,39 @@ def stem_of(branch: str) -> str:
     match = BRANCH.fullmatch(branch)
     assert match, f"no date at the end of {branch!r}"
     return match["stem"]
+
+
+@mark.parametrize("create", [create_mr_title, create_commit_message])
+@mark.parametrize(
+    "author", ["Bob", "Bob Smith", "Dr. Bob", "bob_99", "Müller", "李", "अनिता"]
+)
+def test_message_names_the_author(create: Callable[[str], str], author: str) -> None:
+    assert create(author) == f"💬 Add comment from {author}"
+
+
+@mark.parametrize("create", [create_mr_title, create_commit_message])
+@mark.parametrize(
+    ("author", "expected"),
+    [
+        # Every form GitLab’s default pattern accepts for closing an issue
+        ("Closes #1", "Closes 1"),
+        ("Closes GL-1", "Closes GL 1"),
+        ("Closes ABC-1", "Closes ABC 1"),
+        ("Closes [issue:1]", "Closes issue 1"),
+        ("Closes group/project#1", "Closes group project 1"),
+        ("Closes https://a.b/c/-/issues/1", "Closes https a.b c issues 1"),
+        ("[skip ci]", "skip ci"),
+        ("[ci-skip]", "ci skip"),
+        ("@someone", "someone"),
+        ("x\n\nCo-authored-by: y <y@z>", "x Co authored by y y z"),
+        # Nothing but rejected characters
+        ("#@!", FALLBACK_NAME),
+    ],
+)
+def test_message_cannot_carry_a_gitlab_command(
+    create: Callable[[str], str], author: str, expected: str
+) -> None:
+    assert create(author) == f"💬 Add comment from {expected}"
 
 
 @mark.parametrize(

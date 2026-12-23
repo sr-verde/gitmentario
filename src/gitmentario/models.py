@@ -1,3 +1,4 @@
+import unicodedata
 from pathlib import PurePosixPath
 from typing import Annotated
 
@@ -38,6 +39,15 @@ class Comment(BaseModel):
         ...,
         description="Identifier of the page related to the comment",
     )
+
+    @field_validator("author")
+    @classmethod
+    def author_must_not_contain_control_characters(cls, value: str) -> str:
+        """Validate that the author is a single line without control characters."""
+        # Not isprintable(), which also rejects characters used in real names
+        if any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in value):
+            raise ValueError("Author must not contain any control characters")
+        return value
 
     @field_validator("archetype", mode="after")
     @classmethod
