@@ -5,6 +5,9 @@ from gitmentario.exceptions import BranchExistsError
 from gitmentario.forge import ForgeClient
 from gitmentario.settings import ForgeConfig
 
+# Seconds. Has to be shorter than the 15 s after which the comment form gives up
+REQUEST_TIMEOUT = 10
+
 
 class GitlabClient(ForgeClient):
     """GitLab client for managing file operations, branch creation, and merge requests using the GitLab API.
@@ -28,7 +31,9 @@ class GitlabClient(ForgeClient):
             logger (logging.Logger): Log handler.
         """
         self.gitlab_instance = gitlab.Gitlab(
-            str(settings.base_url), private_token=settings.auth_token.get_secret_value()
+            str(settings.base_url),
+            private_token=settings.auth_token.get_secret_value(),
+            timeout=REQUEST_TIMEOUT,
         )
         self.project = self.gitlab_instance.projects.get(settings.project_id)
         self.settings = settings

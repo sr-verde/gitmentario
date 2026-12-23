@@ -1,14 +1,7 @@
+from helpers import REQUIRED_ENV
 from pytest import MonkeyPatch, mark
 
 from gitmentario.settings import Settings
-
-REQUIRED_ENV = {
-    "CONTENT_DIR": "content",
-    "FORGE__TYPE": "gitlab",
-    "FORGE__AUTH_TOKEN": "token",
-    "FORGE__PROJECT_ID": "1",
-    "FORGE__BASE_URL": "https://gitlab.example.com",
-}
 
 
 def build_settings(monkeypatch: MonkeyPatch, **env: str) -> Settings:

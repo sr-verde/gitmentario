@@ -44,8 +44,11 @@ else:
 
 
 @app.post("/comment")
-async def add_comment(comment: Comment):
-    """Add a new comment."""
+def add_comment(comment: Comment):
+    """Add a new comment.
+
+    Synchronous because the forge client is blocking.
+    """
     filename, file_content = prepare_comment_markdown(
         comment, settings.content_dir, settings.comments_dir
     )
