@@ -1,3 +1,4 @@
+import re
 from abc import ABC, abstractmethod
 from datetime import date
 
@@ -39,10 +40,13 @@ def create_branch_name(name: str, suffix: str | int = None) -> str:
     Returns:
         str: Branch name.
     """
+    name = safe_name(name, "-", fallback=FALLBACK_NAME)
+    # Git rejects ".." and a leading ".", GitLab a leading "-" as well
+    name = re.sub(r"\.+", ".", name).lstrip("-.") or FALLBACK_NAME
     if suffix:
         name = f"{name}-{suffix}"
     date_str = date.today().strftime("%Y-%m-%d")
-    return f"{safe_name(name, '-', fallback=FALLBACK_NAME)}-{date_str}"
+    return f"{name}-{date_str}"
 
 
 class ForgeClient(ABC):
